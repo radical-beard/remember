@@ -1,0 +1,22 @@
+[project]
+name = "remember"
+version = "0.1.0"
+description = "Search Claude Code session histories with semantic, exact, and fuzzy search"
+requires-python = ">=3.11"
+dependencies = [
+    "psycopg[binary]>=3.1",
+    "requests>=2.31",
+    "click>=8.0",
+]
+
+[project.scripts]
+remember = "remember.cli:main"
+remember-mcp = "remember.mcp_server:main"
+remember-index = "remember.indexer:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

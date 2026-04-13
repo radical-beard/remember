@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl:*)",
+      "Bash(python3 -c \"import json,sys; [print\\(f''''  {p[\"\"project\"\"]}: {p[\"\"chunks\"\"]} chunks, {p[\"\"sessions\"\"]} sessions''''\\) for p in json.load\\(sys.stdin\\)[''''projects'''']]\")",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(ls /Users/jaaaacob/.claude/*.json)",
+      "Bash(ls:*)",
+      "Bash(grep:*)"
+    ]
+  }
+}

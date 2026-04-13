@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.jacobmorgan.remember-index</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/jacobmorgan/.config/opencode/remember/remember-index</string>
+        <string>--root</string>
+        <string>/Users/jacobmorgan/Mirror/claude-sessions/projects</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>300</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/jacobmorgan/.config/opencode/.runtime/logs/remember-index.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/jacobmorgan/.config/opencode/.runtime/logs/remember-index.log</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>REMEMBER_SESSIONS_ROOT</key>
+        <string>/Users/jacobmorgan/Mirror/claude-sessions/projects</string>
+        <key>PATH</key>
+        <string>/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+</dict>
+</plist>
