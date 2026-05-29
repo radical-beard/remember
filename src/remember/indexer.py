@@ -26,6 +26,7 @@ def index_session(
 ) -> dict:
     """Index a single session file. Returns stats dict."""
     should_index, line_offset = needs_indexing(project, session_id, agent_id, file_path)
+    prev_manifest = load_manifest(project, session_id, agent_id)
 
     if not should_index and not force:
         return {"status": "skipped", "reason": "unchanged"}
@@ -33,21 +34,44 @@ def index_session(
     if force:
         line_offset = 0
 
+    full_reindex = line_offset == 0
+
     # Parse messages from the file
     messages = list(parse_jsonl(file_path, offset=line_offset))
     if not messages:
+        if full_reindex and prev_manifest:
+            own_conn = conn is None
+            if own_conn:
+                conn = get_conn()
+                ensure_schema(conn)
+            try:
+                delete_session(conn, project, session_id, agent_id)
+            finally:
+                if own_conn:
+                    conn.close()
+            _save_index_manifest(project, session_id, agent_id, file_path, chunks_indexed=0)
         return {"status": "skipped", "reason": "no_messages"}
 
     # Group into exchanges and chunk
     exchanges = group_exchanges(messages)
     chunks = chunk_exchanges(exchanges)
     if not chunks:
+        if full_reindex and prev_manifest:
+            own_conn = conn is None
+            if own_conn:
+                conn = get_conn()
+                ensure_schema(conn)
+            try:
+                delete_session(conn, project, session_id, agent_id)
+            finally:
+                if own_conn:
+                    conn.close()
+            _save_index_manifest(project, session_id, agent_id, file_path, chunks_indexed=0)
         return {"status": "skipped", "reason": "no_chunks"}
 
     # Adjust chunk indexes for incremental mode
     if line_offset > 0:
-        manifest = load_manifest(project, session_id, agent_id)
-        base_index = manifest.get("chunks_indexed", 0)
+        base_index = prev_manifest.get("chunks_indexed", 0)
         for chunk in chunks:
             chunk.index += base_index
 
@@ -62,7 +86,7 @@ def index_session(
         ensure_schema(conn)
 
     try:
-        if force and line_offset == 0:
+        if full_reindex and prev_manifest:
             delete_session(conn, project, session_id, agent_id)
 
         source_file = str(file_path.relative_to(file_path.parent.parent.parent))
@@ -80,17 +104,12 @@ def index_session(
             conn.close()
 
     # Update manifest
-    stat = file_path.stat()
-    line_count = sum(1 for _ in open(file_path, "r"))
-    prev = load_manifest(project, session_id, agent_id)
-    save_manifest(project, session_id, agent_id, {
-        "source_file": str(file_path),
-        "file_size": stat.st_size,
-        "file_mtime": int(stat.st_mtime),
-        "last_line_count": line_count,
-        "chunks_indexed": prev.get("chunks_indexed", 0) + len(chunks),
-        "last_indexed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    chunks_indexed = (
+        prev_manifest.get("chunks_indexed", 0) + len(chunks)
+        if line_offset > 0
+        else len(chunks)
+    )
+    _save_index_manifest(project, session_id, agent_id, file_path, chunks_indexed=chunks_indexed)
 
     return {
         "status": "indexed",
@@ -99,6 +118,27 @@ def index_session(
         "chunks": len(chunks),
         "inserted": inserted,
     }
+
+
+def _save_index_manifest(
+    project: str,
+    session_id: str,
+    agent_id: str | None,
+    file_path: Path,
+    *,
+    chunks_indexed: int,
+) -> None:
+    stat = file_path.stat()
+    with file_path.open("r", encoding="utf-8", errors="replace") as fh:
+        line_count = sum(1 for _ in fh)
+    save_manifest(project, session_id, agent_id, {
+        "source_file": str(file_path),
+        "file_size": stat.st_size,
+        "file_mtime": int(stat.st_mtime),
+        "last_line_count": line_count,
+        "chunks_indexed": chunks_indexed,
+        "last_indexed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    })
 
 
 def index_all(

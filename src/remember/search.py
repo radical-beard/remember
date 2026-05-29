@@ -185,8 +185,15 @@ def get_context(
     chunk_index: int,
     *,
     window: int = 2,
+    agent_id: str | None = None,
 ) -> list[SearchResult]:
     """Get surrounding chunks for context."""
+    agent_filter = ""
+    params: list = [project, session_id, chunk_index - window, chunk_index + window]
+    if agent_id is not None:
+        agent_filter = "AND agent_id = %s"
+        params.append(agent_id or "")
+
     with conn.cursor() as cur:
         cur.execute(
             f"""
@@ -194,8 +201,9 @@ def get_context(
             FROM session_chunks
             WHERE project = %s AND session_id = %s
               AND chunk_index BETWEEN %s AND %s
+              {agent_filter}
             ORDER BY chunk_index ASC
             """,
-            (project, session_id, chunk_index - window, chunk_index + window),
+            params,
         )
         return [_row_to_result(row, 0.0) for row in cur.fetchall()]

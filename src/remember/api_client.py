@@ -65,11 +65,19 @@ def api_search(
 
 
 def api_context(
-    project: str, session_id: str, chunk_index: int, *, window: int = 2,
+    project: str,
+    session_id: str,
+    chunk_index: int,
+    *,
+    window: int = 2,
+    agent_id: str | None = None,
 ) -> list[SearchResult]:
+    body = {"project": project, "session_id": session_id, "chunk_index": chunk_index, "window": window}
+    if agent_id is not None:
+        body["agent_id"] = agent_id
     resp = requests.post(
         f"{REMEMBER_API_URL}/context",
-        json={"project": project, "session_id": session_id, "chunk_index": chunk_index, "window": window},
+        json=body,
         timeout=30,
     )
     resp.raise_for_status()

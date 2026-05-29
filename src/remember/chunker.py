@@ -36,15 +36,22 @@ class Exchange:
 
     user: Message | None
     assistants: list[Message] = field(default_factory=list)
+    extra_messages: list[Message] = field(default_factory=list)
+
+    def ordered_messages(self) -> list[Message]:
+        messages = []
+        if self.user:
+            messages.append(self.user)
+        messages.extend(self.assistants)
+        messages.extend(self.extra_messages)
+        return messages
 
     @property
     def text(self) -> str:
         parts = []
-        if self.user:
-            parts.append(f"[user] {self.user.text}")
-        for a in self.assistants:
-            if a.text:
-                parts.append(f"[assistant] {a.text}")
+        for msg in self.ordered_messages():
+            if msg.text:
+                parts.append(f"[{msg.type}] {msg.text}")
         all_tools = self.tool_names
         if all_tools:
             parts.append(f"[tools: {', '.join(all_tools)}]")
@@ -54,8 +61,8 @@ class Exchange:
     def tool_names(self) -> list[str]:
         seen = set()
         tools = []
-        for a in self.assistants:
-            for t in a.tool_names:
+        for msg in self.ordered_messages():
+            for t in msg.tool_names:
                 if t not in seen:
                     seen.add(t)
                     tools.append(t)
@@ -63,34 +70,30 @@ class Exchange:
 
     @property
     def timestamp_start(self) -> str:
-        if self.user and self.user.timestamp:
-            return self.user.timestamp
-        if self.assistants:
-            return self.assistants[0].timestamp
+        for msg in self.ordered_messages():
+            if msg.timestamp:
+                return msg.timestamp
         return ""
 
     @property
     def timestamp_end(self) -> str:
-        if self.assistants:
-            return self.assistants[-1].timestamp
-        if self.user and self.user.timestamp:
-            return self.user.timestamp
+        for msg in reversed(self.ordered_messages()):
+            if msg.timestamp:
+                return msg.timestamp
         return ""
 
     @property
     def model(self) -> str:
-        for a in self.assistants:
-            if a.model:
-                return a.model
+        for msg in self.ordered_messages():
+            if msg.model:
+                return msg.model
         return ""
 
     @property
     def git_branch(self) -> str:
-        if self.user and self.user.git_branch:
-            return self.user.git_branch
-        for a in self.assistants:
-            if a.git_branch:
-                return a.git_branch
+        for msg in self.ordered_messages():
+            if msg.git_branch:
+                return msg.git_branch
         return ""
 
 
@@ -196,14 +199,12 @@ def chunk_exchanges(exchanges: list[Exchange]) -> list[Chunk]:
         text = ex.text
         if pending is not None:
             # Merge: combine pending with current
-            combined_user = pending.user  # keep the first user message
-            combined_assistants = pending.assistants + (
-                [ex.user] if ex.user and ex.user.text else []
-            ) + ex.assistants
-            # Actually let's just merge the text properly
+            merged_user = pending.user or ex.user
+            extra_user = [] if pending.user is None else ([ex.user] if ex.user else [])
             pending = Exchange(
-                user=pending.user or ex.user,
-                assistants=pending.assistants + ex.assistants,
+                user=merged_user,
+                assistants=pending.assistants,
+                extra_messages=pending.extra_messages + extra_user + ex.assistants,
             )
             combined_text = pending.text
             if len(combined_text) >= MIN_EXCHANGE_CHARS:
