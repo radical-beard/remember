@@ -479,7 +479,7 @@ def context():
     """Get surrounding context for a search result.
 
     Request body:
-        {"project": "...", "session_id": "...", "chunk_index": N, "window": 2}
+        {"project": "...", "session_id": "...", "chunk_index": N, "window": 2, "agent_id": null}
     """
     data = request.get_json(force=True)
     project = data.get("project")
@@ -491,7 +491,14 @@ def context():
 
     conn = get_conn()
     try:
-        results = get_context(conn, project, session_id, chunk_index, window=data.get("window", 2))
+        results = get_context(
+            conn,
+            project,
+            session_id,
+            chunk_index,
+            window=data.get("window", 2),
+            agent_id=data.get("agent_id"),
+        )
     finally:
         conn.close()
 

@@ -59,5 +59,8 @@ def needs_indexing(
     if stat.st_size == prev_size and int(stat.st_mtime) == prev_mtime:
         return False, 0
 
+    if stat.st_size < prev_size:
+        return True, 0
+
     # File has changed — start from where we left off
     return True, manifest.get("last_line_count", 0)

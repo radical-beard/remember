@@ -120,18 +120,19 @@ def search(query, mode, project, session_id, date_from, date_to, branch, model,
 @click.argument("session_id")
 @click.argument("chunk_index", type=int)
 @click.option("--window", "-w", type=int, default=2, help="Number of surrounding chunks")
+@click.option("--agent-id", default=None, help="Restrict context to a specific agent id")
 @click.option("--local", is_flag=True)
-def context(project, session_id, chunk_index, window, local):
+def context(project, session_id, chunk_index, window, agent_id, local):
     """Get surrounding context for a search result."""
     if not local and _use_api():
         from .api_client import api_context
-        results = api_context(project, session_id, chunk_index, window=window)
+        results = api_context(project, session_id, chunk_index, window=window, agent_id=agent_id)
     else:
         from .db import get_conn
         from .search import get_context
         conn = get_conn()
         try:
-            results = get_context(conn, project, session_id, chunk_index, window=window)
+            results = get_context(conn, project, session_id, chunk_index, window=window, agent_id=agent_id)
         finally:
             conn.close()
 
